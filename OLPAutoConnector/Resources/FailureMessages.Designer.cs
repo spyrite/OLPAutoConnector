@@ -124,6 +124,15 @@ namespace OLP.AutoConnector.Resources {
         }
         
         /// <summary>
+        ///   Ищет локализованную строку, похожую на Получено недопустимое отрицательное значение параметра свеса горизонтальных связей. Код ошибки 10.
+        /// </summary>
+        internal static string NegativeHorizontalBalustersExtend {
+            get {
+                return ResourceManager.GetString("NegativeHorizontalBalustersExtend", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Ищет локализованную строку, похожую на Обнаружены заглушки на стыкуемых участках поручней ограждений. Код ошибки 5.
         /// </summary>
         internal static string RailingCapsTurnedOn {

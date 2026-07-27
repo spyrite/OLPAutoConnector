@@ -102,7 +102,7 @@ namespace OLP.AutoConnector.Revit
                 }
 
                 //Минимальное межосевое расстояние между ограждениями
-                RailingData.MinRailingsDistanceY = _upperRailingData.EndAxisRadius + _lowerRailingData.EndAxisRadius;
+                RailingData.MinRailingsDistanceY = _upperRailingData.HandrailEndAxisRadius + _lowerRailingData.HandrailEndAxisRadius;
 
                 //Проверка горизонтальных направлений орграждений (должны быть направлены друг на друга) - зарезервировано
                 /*if (_upperRailingData.DirX.IsAlmostEqualTo(_lowerRailingData.DirX))
@@ -149,15 +149,21 @@ namespace OLP.AutoConnector.Revit
 
                 RailingData.HandrailToConnect = (RailingHandrailToConnect)Properties.ConnectRailings.Default.HandrailToConnect;
                 RailingData.ConnectionType = (RailingConnectionType)Properties.ConnectRailings.Default.RailingsConnectionType;
-                RailingData.ConnectXFromEdgeSupport = Properties.ConnectRailings.Default.UpperRailingConnectionX;
-                if (Properties.ConnectRailings.Default.ConnectHorizontalBalusters) RailingData.HorizontalBalustersConnectXFromEdgeSupport = Properties.ConnectRailings.Default.HorizontalBalustersConnectionX1;
+                RailingData.HandrailConnectXFromEdgeSupport = Properties.ConnectRailings.Default.UpperRailingConnectionX;                
 
                 _upperRailingData.ConnectDZFromHandrailTop = Properties.ConnectRailings.Default.UpperRailingConnectionDZ;
                 _lowerRailingData.ConnectDZFromHandrailTop = Properties.ConnectRailings.Default.LowerRailingConnectionDZ;
 
+                if (Properties.ConnectRailings.Default.ConnectHorizontalBalusters)
+                {
+                    RailingData.HorizontalBalustersConnectXFromEdgeSupport = Properties.ConnectRailings.Default.HorizontalBalustersConnectionX1;
+                    _upperRailingData.ConnectDZFromHorizontalBalustersTop = Properties.ConnectRailings.Default.UpperHorizontalBalustersConnectionDZ1;
+                    _lowerRailingData.ConnectDZFromHorizontalBalustersTop = Properties.ConnectRailings.Default.LowerHorizontalBalustersConnectionDZ1;
+                }
 
                 //Ограждения смотрят друг на друга?
                 RailingData.RailingsAreCounter = _upperRailingData.DirY.IsCollinearAndCounterTo(_lowerRailingData.DirY, _upperRailingData.HandrailOrigin, _lowerRailingData.HandrailOrigin);
+                #endregion
 
                 //Определение горизонтальных плоскостей
                 switch (RailingData.ConnectionType)
@@ -175,23 +181,39 @@ namespace OLP.AutoConnector.Revit
                         _lowerRailingData.SetConnectionXOYPlane();
                         break;
                 }
-                #endregion
+                
 
                 //Расширение исходных данных, промежуточные вычисления
                 ExtendRailingsData();
-                RailingData.ConnectAngle = GetConnectionAngle(out RailingData.ConnectAxisDir);
+                RailingData.HandrailConnectAngle = GetConnectionAngle(out RailingData.HadrailConnectAxisDir);
                 
                 //Вычисления значений заполняемых параметров
-                if (_upperRailingData.CalculateData(out List<int> failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _upperRailingData.Id));
-                if (_lowerRailingData.CalculateData(out failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _lowerRailingData.Id));
+                if (_upperRailingData.CalculateData(CalculateMode.ForHandrail, out List<int> failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _upperRailingData.Id));
+                if (_lowerRailingData.CalculateData(CalculateMode.ForHandrail, out failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _lowerRailingData.Id));
 
                 //То же самое для горизонтальных связей
                 if (Properties.ConnectRailings.Default.ConnectHorizontalBalusters)
                 {
+                    switch (RailingData.ConnectionType)
+                    {
+                        case RailingConnectionType.AngleAngle:
+                            break;
+                        case RailingConnectionType.HorizontAngle:
+                            _upperRailingData.SetHorizontalBalustersConnectionXOYPlane();
+                            break;
+                        case RailingConnectionType.AngleHorizont:
+                            _lowerRailingData.SetHorizontalBalustersConnectionXOYPlane();
+                            break;
+                        case RailingConnectionType.HorizontHorizont:
+                            _upperRailingData.SetHorizontalBalustersConnectionXOYPlane();
+                            _lowerRailingData.SetHorizontalBalustersConnectionXOYPlane();
+                            break;
+                    }
+
                     ExtendHorizontalBalustersData();
                     RailingData.HorizontalBalustersConnectAngle = GetHorizontalBalustersConnectionAngle(out RailingData.HorizontalBalustersConnectAxisDir);
-                    _upperRailingData.CalculateHorizontalBalustersData();
-                    _lowerRailingData.CalculateHorizontalBalustersData();
+                    if (_upperRailingData.CalculateData(CalculateMode.ForHorizontalBalusters, out failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _upperRailingData.Id));
+                    if (_lowerRailingData.CalculateData(CalculateMode.ForHorizontalBalusters, out failureIds) == false) failureIds.ForEach(id => AddFailureId(id, _lowerRailingData.Id));
                 }
 
                 //Контрольная точка
@@ -207,27 +229,27 @@ namespace OLP.AutoConnector.Revit
 
                     tx.Start();
 
-                    _upperRailingData.EndTypePar?.Set(_upperRailingData.EndTypeId);
-                    _upperRailingData.EndIsEnabledPar?.Set(1);
-                    _upperRailingData.EndAngleIPPar?.Set(_upperRailingData.EndAngleIP);
-                    _upperRailingData.EndAngleOPPar?.Set(_upperRailingData.EndAngleOP);
-                    _upperRailingData.EndLengthPar?.Set(_upperRailingData.EndLength);
-                    _upperRailingData.EndCapIsEnabledPar?.Set(0);
+                    _upperRailingData.HandrailEndTypePar?.Set(_upperRailingData.HandrailEndTypeId);
+                    _upperRailingData.HandrailEndIsEnabledPar?.Set(1);
+                    _upperRailingData.HandrailEndAngleIPPar?.Set(_upperRailingData.HandrailEndAngleIP);
+                    _upperRailingData.HandrailEndAngleOPPar?.Set(_upperRailingData.HandrailEndAngleOP);
+                    _upperRailingData.HandrailEndLengthPar?.Set(_upperRailingData.HandrailEndLength);
+                    _upperRailingData.HandrailEndCapIsEnabledPar?.Set(0);
 
-                    _lowerRailingData.EndTypePar?.Set(_upperRailingData.EndTypeId);
-                    _lowerRailingData.EndIsEnabledPar?.Set(1);
-                    _lowerRailingData.EndAngleIPPar?.Set(_lowerRailingData.EndAngleIP);
-                    _lowerRailingData.EndAngleOPPar?.Set(_lowerRailingData.EndAngleOP);
-                    _lowerRailingData.EndLengthPar?.Set(_lowerRailingData.EndLength);
-                    _lowerRailingData.EndCapIsEnabledPar?.Set(0);
+                    _lowerRailingData.HandrailEndTypePar?.Set(_upperRailingData.HandrailEndTypeId);
+                    _lowerRailingData.HandrailEndIsEnabledPar?.Set(1);
+                    _lowerRailingData.HandrailEndAngleIPPar?.Set(_lowerRailingData.HandrailEndAngleIP);
+                    _lowerRailingData.HandrailEndAngleOPPar?.Set(_lowerRailingData.HandrailEndAngleOP);
+                    _lowerRailingData.HandrailEndLengthPar?.Set(_lowerRailingData.HandrailEndLength);
+                    _lowerRailingData.HandrailEndCapIsEnabledPar?.Set(0);
 
                     switch (RailingData.ConnectionType)
                     {
                         case RailingConnectionType.AngleAngle:
                             _upperRailingData.HandrailAngleExtendPar?.Set(_upperRailingData.HandrailAngleExtend);
                             _lowerRailingData.HandrailAngleExtendPar?.Set(_lowerRailingData.HandrailAngleExtend);
-                            foreach (Parameter par in _upperRailingData.EndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
-                            foreach (Parameter par in _lowerRailingData.EndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                            foreach (Parameter par in _upperRailingData.HandrailEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                            foreach (Parameter par in _lowerRailingData.HandrailEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
                             break;
 
                         case RailingConnectionType.HorizontAngle:
@@ -239,20 +261,18 @@ namespace OLP.AutoConnector.Revit
                                 _upperRailingData.HandrailHorizontExtendPar?.Set(_upperRailingData.HandrailHorizontExtend);
                             }
                                 
-                                
-                            
                             _upperRailingData.HandrailAngleIPPar?.Set(_upperRailingData.HandrailAngleIP);
                             _upperRailingData.HandrailAngleOPPar?.Set(_upperRailingData.HandrailAngleOP);
                             
                             _lowerRailingData.HandrailAngleExtendPar?.Set(_lowerRailingData.HandrailAngleExtend);
-                            _upperRailingData.EndOtherPars.Last()?.Set(0);
-                            foreach (Parameter par in _lowerRailingData.EndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                            _upperRailingData.HandrailEndOtherPars.Last()?.Set(0);
+                            foreach (Parameter par in _lowerRailingData.HandrailEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
                             break;
 
                         case RailingConnectionType.AngleHorizont:
                             _upperRailingData.HandrailAngleExtendPar?.Set(_upperRailingData.HandrailAngleExtend);
-                            foreach (Parameter par in _upperRailingData.EndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
-                            _lowerRailingData.EndOtherPars.Last()?.Set(0);
+                            foreach (Parameter par in _upperRailingData.HandrailEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                            _lowerRailingData.HandrailEndOtherPars.Last()?.Set(0);
                             if (_lowerRailingData.SupportsLeft) _lowerRailingData.HandrailAngleExtendPar?
                                     .Set(_lowerRailingData.HandrailHorizontExtend - _lowerRailingData.HandrailLengthLeft);
                             else
@@ -268,8 +288,8 @@ namespace OLP.AutoConnector.Revit
                             break;
 
                         case RailingConnectionType.HorizontHorizont:
-                            _upperRailingData.EndOtherPars.Last()?.Set(0);
-                            _lowerRailingData.EndOtherPars.Last()?.Set(0);
+                            _upperRailingData.HandrailEndOtherPars.Last()?.Set(0);
+                            _lowerRailingData.HandrailEndOtherPars.Last()?.Set(0);
                             if (_upperRailingData.SupportsRight) _upperRailingData.HandrailAngleExtendPar?
                                     .Set(_upperRailingData.HandrailHorizontExtend - _upperRailingData.HandrailLengthRight);
                             else 
@@ -297,19 +317,88 @@ namespace OLP.AutoConnector.Revit
 
                     if (Properties.ConnectRailings.Default.ConnectHorizontalBalusters)
                     {
-                        _upperRailingData.HorizontalBalustersEndIsEnabledPar.Set(1);
-                        foreach (Parameter par in _upperRailingData.HorizontalBalustersOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
-                        _upperRailingData.HorizontalBalustersLengthPar?.Set(_upperRailingData.HorizontalBalustersLength);
-                        _upperRailingData.HorizontalBalustersAngleIPPar?.Set(_upperRailingData.HorizontalBalustersAngleIP);
-                        _upperRailingData.HorizontalBalustersAngleOPPar?.Set(_upperRailingData.HorizontalBalustersAngleOP);
-                        _upperRailingData.HorizontalBalustersExtendPar?.Set(_upperRailingData.HorizontalBalustersExtend);
+                        _upperRailingData.HorizontalBalustersEndIsEnabledPar?.Set(1);
+                        _upperRailingData.HorizontalBalustersEndAngleIPPar?.Set(_upperRailingData.HorizontalBalustersEndAngleIP);
+                        _upperRailingData.HorizontalBalustersEndAngleOPPar?.Set(_upperRailingData.HorizontalBalustersEndAngleOP);
+                        _upperRailingData.HorizontalBalustersEndLengthPar?.Set(_upperRailingData.HorizontalBalustersEndLength);
 
-                        _lowerRailingData.HorizontalBalustersEndIsEnabledPar.Set(1);
-                        foreach (Parameter par in _lowerRailingData.HorizontalBalustersOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
-                        _lowerRailingData.HorizontalBalustersLengthPar?.Set(_lowerRailingData.HorizontalBalustersLength);
-                        _lowerRailingData.HorizontalBalustersAngleIPPar?.Set(_lowerRailingData.HorizontalBalustersAngleIP);
-                        _lowerRailingData.HorizontalBalustersAngleOPPar?.Set(_lowerRailingData.HorizontalBalustersAngleOP);
-                        _lowerRailingData.HorizontalBalustersExtendPar?.Set(_lowerRailingData.HorizontalBalustersExtend);
+                        _lowerRailingData.HorizontalBalustersEndIsEnabledPar?.Set(1);
+                        _lowerRailingData.HorizontalBalustersEndAngleIPPar?.Set(_lowerRailingData.HorizontalBalustersEndAngleIP);
+                        _lowerRailingData.HorizontalBalustersEndAngleOPPar?.Set(_lowerRailingData.HorizontalBalustersEndAngleOP);
+                        _lowerRailingData.HorizontalBalustersEndLengthPar?.Set(_lowerRailingData.HorizontalBalustersEndLength);
+
+                        switch (RailingData.ConnectionType)
+                        {
+                            case RailingConnectionType.AngleAngle:
+                                _upperRailingData.HorizontalBalustersAngleExtendPar?.Set(_upperRailingData.HorizontalBalustersAngleExtend);
+                                _lowerRailingData.HorizontalBalustersAngleExtendPar?.Set(_lowerRailingData.HorizontalBalustersAngleExtend);
+                                foreach (Parameter par in _upperRailingData.HorizontalBalustersEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                                foreach (Parameter par in _lowerRailingData.HorizontalBalustersEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                                break;
+
+                            case RailingConnectionType.HorizontAngle:
+                                if (_upperRailingData.SupportsRight) _upperRailingData.HorizontalBalustersAngleExtendPar?
+                                        .Set(_upperRailingData.HorizontalBalustersHorizontExtend - _upperRailingData.HorizontalBalustersLengthRight);
+                                else
+                                {
+                                    _upperRailingData.HorizontalBalustersAngleExtendPar?.Set(_upperRailingData.HorizontalBalustersAngleExtend);
+                                    _upperRailingData.HorizontalBalustersHorizontExtendPar?.Set(_upperRailingData.HorizontalBalustersHorizontExtend);
+                                }
+
+                                _upperRailingData.HorizontalBalustersAngleIPPar?.Set(_upperRailingData.HorizontalBalustersAngleIP);
+                                _upperRailingData.HorizontalBalustersAngleOPPar?.Set(_upperRailingData.HorizontalBalustersAngleOP);
+
+                                _lowerRailingData.HorizontalBalustersAngleExtendPar?.Set(_lowerRailingData.HorizontalBalustersAngleExtend);
+                                //_upperRailingData.HorizontalBalustersEndOtherPars.Last()?.Set(0);
+                                foreach (Parameter par in _lowerRailingData.HorizontalBalustersEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                                break;
+
+                            case RailingConnectionType.AngleHorizont:
+                                _upperRailingData.HorizontalBalustersAngleExtendPar?.Set(_upperRailingData.HorizontalBalustersAngleExtend);
+                                foreach (Parameter par in _upperRailingData.HorizontalBalustersEndOtherPars.Where(p => !p.IsReadOnly)) par?.Set(0);
+                                //_lowerRailingData.HorizontalBalustersEndOtherPars.Last()?.Set(0);
+                                if (_lowerRailingData.SupportsLeft) _lowerRailingData.HorizontalBalustersAngleExtendPar?
+                                        .Set(_lowerRailingData.HorizontalBalustersHorizontExtend - _lowerRailingData.HorizontalBalustersLengthLeft);
+                                else
+                                {
+                                    _lowerRailingData.HorizontalBalustersAngleExtendPar?.Set(_lowerRailingData.HorizontalBalustersAngleExtend);
+                                    _lowerRailingData.HorizontalBalustersHorizontExtendPar?.Set(_lowerRailingData.HorizontalBalustersHorizontExtend);
+                                }
+
+                                _lowerRailingData.HorizontalBalustersAngleIPPar?.Set(_lowerRailingData.HorizontalBalustersAngleIP);
+                                _lowerRailingData.HorizontalBalustersAngleOPPar?.Set(_lowerRailingData.HorizontalBalustersAngleOP);
+
+                                break;
+
+                            case RailingConnectionType.HorizontHorizont:
+                                //_upperRailingData.HorizontalBalustersEndOtherPars.Last()?.Set(0);
+                                //_lowerRailingData.HorizontalBalustersEndOtherPars.Last()?.Set(0);
+                                if (_upperRailingData.SupportsRight) _upperRailingData.HorizontalBalustersAngleExtendPar?
+                                        .Set(_upperRailingData.HorizontalBalustersHorizontExtend - _upperRailingData.HorizontalBalustersLengthRight);
+                                else
+                                {
+                                    _upperRailingData.HorizontalBalustersAngleExtendPar?.Set(_upperRailingData.HorizontalBalustersAngleExtend);
+                                    _upperRailingData.HorizontalBalustersHorizontExtendPar?.Set(_upperRailingData.HorizontalBalustersHorizontExtend);
+                                }
+
+                                _upperRailingData.HorizontalBalustersAngleIPPar?.Set(_upperRailingData.HorizontalBalustersAngleIP);
+                                _upperRailingData.HorizontalBalustersAngleOPPar?.Set(_upperRailingData.HorizontalBalustersAngleOP);
+
+                                if (_lowerRailingData.SupportsLeft) _lowerRailingData.HorizontalBalustersAngleExtendPar?
+                                        .Set(_lowerRailingData.HorizontalBalustersHorizontExtend - _lowerRailingData.HorizontalBalustersLengthLeft);
+                                else
+                                {
+                                    _lowerRailingData.HorizontalBalustersAngleExtendPar?.Set(_lowerRailingData.HorizontalBalustersAngleExtend);
+                                    _lowerRailingData.HorizontalBalustersHorizontExtendPar?.Set(_lowerRailingData.HorizontalBalustersHorizontExtend);
+                                }
+
+                                _lowerRailingData.HorizontalBalustersAngleIPPar?.Set(_lowerRailingData.HorizontalBalustersAngleIP);
+                                _lowerRailingData.HorizontalBalustersAngleOPPar?.Set(_lowerRailingData.HorizontalBalustersAngleOP);
+
+                                break;
+                        }
+
+
                     }
 
                     tx.Commit();
@@ -364,27 +453,27 @@ namespace OLP.AutoConnector.Revit
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing1_1 
                     || familyName == SupportedFamilyNames.StairsRailing1_2
                     || familyName == SupportedFamilyNames.StairsRailing1_3:
-                    RailingData.ConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Left, false)
-                        - RailingData.ConnectXFromEdgeSupport * _upperRailingData.DirX,
+                    RailingData.HandrailConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Left, false)
+                        - RailingData.HandrailConnectXFromEdgeSupport * _upperRailingData.DirX,
                         _upperRailingData.DirY, _upperRailingData.DirZ, _upperRailingData.DirX));
 
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin, out _upperRailingData.ConnectXFromRefPlane);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin, out _upperRailingData.HandrailConnectXFromRefPlane);
 
-                    _upperRailingData.InitilizeParameters(RailingSide.Left);
+                    _upperRailingData.InitilizeHandrailParameters(RailingSide.Left);
                     
                     break;
 
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing2_1 
                     || familyName == SupportedFamilyNames.StairsRailing2_2
                     || (familyName == SupportedFamilyNames.StairsRailing2_3 & RailingData.HandrailToConnect == RailingHandrailToConnect.Upper):
-                    RailingData.ConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, false)
-                        + RailingData.ConnectXFromEdgeSupport * _upperRailingData.DirX,
+                    RailingData.HandrailConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, false)
+                        + RailingData.HandrailConnectXFromEdgeSupport * _upperRailingData.DirX,
                         _upperRailingData.DirY, _upperRailingData.DirZ, (_upperRailingData.Mirrored ? 1 : -1) * _upperRailingData.DirX));
 
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin + _upperRailingData.StartEndRefDistance * _upperRailingData.DirX
-                        , out _upperRailingData.ConnectXFromRefPlane);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin + _upperRailingData.StartEndRefDistance * _upperRailingData.DirX
+                        , out _upperRailingData.HandrailConnectXFromRefPlane);
 
-                    _upperRailingData.InitilizeParameters(RailingSide.Right);
+                    _upperRailingData.InitilizeHandrailParameters(RailingSide.Right);
                     _upperRailingData.EdgeSupportOrigin = _upperRailingData.SupportsRight == true 
                         ? _upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, true) 
                         : null;
@@ -392,13 +481,13 @@ namespace OLP.AutoConnector.Revit
 
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing3
                     || (familyName == SupportedFamilyNames.StairsRailing2_3 & RailingData.HandrailToConnect == RailingHandrailToConnect.Lower):
-                    RailingData.ConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, false)
-                        + RailingData.ConnectXFromEdgeSupport * _upperRailingData.DirX,
+                    RailingData.HandrailConnectionYOZPlane = Plane.Create(new Frame(_upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, false)
+                        + RailingData.HandrailConnectXFromEdgeSupport * _upperRailingData.DirX,
                         _upperRailingData.DirY, _upperRailingData.DirZ, (_upperRailingData.Mirrored ? 1 : -1) * _upperRailingData.DirX));
 
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin + _upperRailingData.StartEndRefDistance * _upperRailingData.DirX
-                        , out _upperRailingData.ConnectXFromRefPlane);
-                    _upperRailingData.InitilizeParameters(RailingSide.Right);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_upperRailingData.Origin + _upperRailingData.StartEndRefDistance * _upperRailingData.DirX
+                        , out _upperRailingData.HandrailConnectXFromRefPlane);
+                    _upperRailingData.InitilizeHandrailParameters(RailingSide.Right);
                     _upperRailingData.EdgeSupportOrigin = _upperRailingData.SupportsRight == true
                         ? _upperRailingData.GetEdgeRailingSupportOrigin(RailingSide.Right, true)
                         : null;
@@ -410,19 +499,19 @@ namespace OLP.AutoConnector.Revit
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing1_1 
                     || familyName == SupportedFamilyNames.StairsRailing1_2
                     || familyName == SupportedFamilyNames.StairsRailing1_3:
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin + _lowerRailingData.StartEndRefDistance * _lowerRailingData.DirX
-                        , out _lowerRailingData.ConnectXFromRefPlane);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin + _lowerRailingData.StartEndRefDistance * _lowerRailingData.DirX
+                        , out _lowerRailingData.HandrailConnectXFromRefPlane);
 
-                    _lowerRailingData.InitilizeParameters(RailingSide.Right);
+                    _lowerRailingData.InitilizeHandrailParameters(RailingSide.Right);
                     
                     break;
 
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing2_1
                     || familyName == SupportedFamilyNames.StairsRailing2_2
                     || (familyName == SupportedFamilyNames.StairsRailing2_3 & RailingData.HandrailToConnect == RailingHandrailToConnect.Upper):
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin, out _lowerRailingData.ConnectXFromRefPlane);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin, out _lowerRailingData.HandrailConnectXFromRefPlane);
 
-                    _lowerRailingData.InitilizeParameters(RailingSide.Left);
+                    _lowerRailingData.InitilizeHandrailParameters(RailingSide.Left);
                     _lowerRailingData.EdgeSupportOrigin = _lowerRailingData.SupportsLeft == true
                         ? _lowerRailingData.GetEdgeRailingSupportOrigin(RailingSide.Left, true)
                         : null;
@@ -430,9 +519,9 @@ namespace OLP.AutoConnector.Revit
 
                 case string familyName when familyName == SupportedFamilyNames.StairsRailing3
                     || (familyName == SupportedFamilyNames.StairsRailing2_3 & RailingData.HandrailToConnect == RailingHandrailToConnect.Lower):
-                    RailingData.ConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin, out _lowerRailingData.ConnectXFromRefPlane);
+                    RailingData.HandrailConnectionYOZPlane.ProjectWithToken(_lowerRailingData.Origin, out _lowerRailingData.HandrailConnectXFromRefPlane);
 
-                    _lowerRailingData.InitilizeParameters(RailingSide.Left);
+                    _lowerRailingData.InitilizeHandrailParameters(RailingSide.Left);
                     _lowerRailingData.EdgeSupportOrigin = _lowerRailingData.SupportsLeft == true
                         ? _lowerRailingData.GetEdgeRailingSupportOrigin(RailingSide.Left, true)
                         :null;
@@ -459,38 +548,55 @@ namespace OLP.AutoConnector.Revit
         //Метод определяет угол наклона оси стыка ограждений
         private double GetConnectionAngle(out XYZ connectionAxisDir)
         {
-            XYZ p0 = _lowerRailingData.HandrailOrigin.ProjectOnPlane(RailingData.ConnectionYOZPlane, _lowerRailingData.HandrailAngle, _lowerRailingData.DirZ);
-            XYZ p1 = _upperRailingData.HandrailOrigin.ProjectOnPlane(RailingData.ConnectionYOZPlane, _upperRailingData.HandrailAngle, -_upperRailingData.DirZ);
+            XYZ p0 = _lowerRailingData.HandrailOrigin.ProjectOnPlane(RailingData.HandrailConnectionYOZPlane, _lowerRailingData.Angle, _lowerRailingData.DirZ);
+            XYZ p1 = _upperRailingData.HandrailOrigin.ProjectOnPlane(RailingData.HandrailConnectionYOZPlane, _upperRailingData.Angle, -_upperRailingData.DirZ);
 
             switch (RailingData.ConnectionType)
             {
                 case RailingConnectionType.AngleAngle:
                     break;
                 case RailingConnectionType.HorizontAngle:
-                    p1 = p1.ProjectOnPlane(_upperRailingData.ConnectionXOYPlane);
+                    p1 = p1.ProjectOnPlane(_upperRailingData.HandrailConnectionXOYPlane);
                     break;
                 case RailingConnectionType.AngleHorizont:
-                    p0 = p0.ProjectOnPlane(_lowerRailingData.ConnectionXOYPlane);
+                    p0 = p0.ProjectOnPlane(_lowerRailingData.HandrailConnectionXOYPlane);
                     break;
                 case RailingConnectionType.HorizontHorizont:
-                    p0 = p0.ProjectOnPlane(_lowerRailingData.ConnectionXOYPlane);
-                    p1 = p1.ProjectOnPlane(_upperRailingData.ConnectionXOYPlane);
+                    p0 = p0.ProjectOnPlane(_lowerRailingData.HandrailConnectionXOYPlane);
+                    p1 = p1.ProjectOnPlane(_upperRailingData.HandrailConnectionXOYPlane);
                     break;
             }
 
             connectionAxisDir = Line.CreateBound(p0, p1).Direction;
 
             //ТЕСТ
-            //using (Transaction tx = new(Doc, "OLP test")) { tx.Start(); Doc.Create.NewModelCurve(Line.CreateBound(p0, p1), SketchPlane.Create(Doc, RailingData.ConnectionYOZPlane)); tx.Commit(); }
+            //using (Transaction tx = new(Doc, "OLP test")) { tx.Start(); Doc.Create.NewModelCurve(Line.CreateBound(p0, p1), SketchPlane.Create(Doc, RailingData.HandrailConnectionYOZPlane)); tx.Commit(); }
 
-            return connectionAxisDir.AngleOnPlaneTo(connectionAxisDir.Multiply2(RailingData.ConnectionYOZPlane.XVec.ABS()), RailingData.ConnectionYOZPlane.Normal);
+            return connectionAxisDir.AngleOnPlaneTo(connectionAxisDir.Multiply2(RailingData.HandrailConnectionYOZPlane.XVec.ABS()), RailingData.HandrailConnectionYOZPlane.Normal);
         }
 
         //То же самое, но для горизонтальных связей
         private double GetHorizontalBalustersConnectionAngle(out XYZ connectionAxisDir)
         {
-            XYZ p0 = _lowerRailingData.HandrailOrigin.ProjectOnPlane(RailingData.HorizontalBalustersConnectionYOZPlane, _lowerRailingData.HandrailAngle, _lowerRailingData.DirZ);
-            XYZ p1 = _upperRailingData.HandrailOrigin.ProjectOnPlane(RailingData.HorizontalBalustersConnectionYOZPlane, _upperRailingData.HandrailAngle, -_upperRailingData.DirZ);
+            XYZ p0 = _lowerRailingData.HorizontalBalustersOrigin.ProjectOnPlane(RailingData.HorizontalBalustersConnectionYOZPlane, _lowerRailingData.Angle, _lowerRailingData.DirZ);
+            XYZ p1 = _upperRailingData.HorizontalBalustersOrigin.ProjectOnPlane(RailingData.HorizontalBalustersConnectionYOZPlane, _upperRailingData.Angle, -_upperRailingData.DirZ);
+
+            switch (RailingData.ConnectionType)
+            {
+                case RailingConnectionType.AngleAngle:
+                    break;
+                case RailingConnectionType.HorizontAngle:
+                    p1 = p1.ProjectOnPlane(_upperRailingData.HorizontalBalustersConnectionXOYPlane);
+                    break;
+                case RailingConnectionType.AngleHorizont:
+                    p0 = p0.ProjectOnPlane(_lowerRailingData.HorizontalBalustersConnectionXOYPlane);
+                    break;
+                case RailingConnectionType.HorizontHorizont:
+                    p0 = p0.ProjectOnPlane(_lowerRailingData.HorizontalBalustersConnectionXOYPlane);
+                    p1 = p1.ProjectOnPlane(_upperRailingData.HorizontalBalustersConnectionXOYPlane);
+                    break;
+            }
+
             connectionAxisDir = Line.CreateBound(p0, p1).Direction;
 
             //ТЕСТ
@@ -534,6 +640,9 @@ namespace OLP.AutoConnector.Revit
                         break;
                     case 9:
                         _failureModels[failureKey] = new FailureModel(UIDoc, FailureMessages.HorizontalBalustersDiametersAreDifferent);
+                        break;
+                    case 10:
+                        _failureModels[failureKey] = new FailureModel(UIDoc, FailureMessages.NegativeHorizontalBalustersExtend);
                         break;
                 }
 

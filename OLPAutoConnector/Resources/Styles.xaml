@@ -126,8 +126,47 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
-    
-    
+
+    <Style x:Key="TextBoxAllowHorizontalBalustersConnectionX1" TargetType="TextBox" BasedOn="{StaticResource TextBoxStyleDefault}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding AllowUpperRailingConnectionX, Mode=OneWay}" Value="True">
+                <Setter Property="Text" Value="{Binding HorizontalBalustersConnectionX1}"/>
+                <Setter Property="IsEnabled" Value="True"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AllowUpperRailingConnectionX, Mode=OneWay}" Value="False">
+                <Setter Property="Text" Value=""/>
+                <Setter Property="IsEnabled" Value="False"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="TextBoxAllowUpperHorizontalBalustersConnectionDZ1" TargetType="TextBox" BasedOn="{StaticResource TextBoxStyleDefault}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding AllowUpperRailingConnectionDZ, Mode=OneWay}" Value="True">
+                <Setter Property="Text" Value="{Binding UpperHorizontalBalustersConnectionDZ1}"/>
+                <Setter Property="IsEnabled" Value="{Binding AllowInputDZ1}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AllowUpperRailingConnectionDZ, Mode=OneWay}" Value="False">
+                <Setter Property="Text" Value=""/>
+                <Setter Property="IsEnabled" Value="False"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="TextBoxAllowLowerHorizontalBalustersConnectionDZ1" TargetType="TextBox" BasedOn="{StaticResource TextBoxStyleDefault}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding AllowLowerRailingConnectionDZ, Mode=OneWay}" Value="True">
+                <Setter Property="Text" Value="{Binding LowerHorizontalBalustersConnectionDZ1}"/>
+                <Setter Property="IsEnabled" Value="{Binding AllowInputDZ2}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AllowLowerRailingConnectionDZ, Mode=OneWay}" Value="False">
+                <Setter Property="Text" Value=""/>
+                <Setter Property="IsEnabled" Value="False"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+
 
 
     <Style x:Key="TextBlockStyleDefault" TargetType="TextBlock" BasedOn="{StaticResource MetroTextBlock}">

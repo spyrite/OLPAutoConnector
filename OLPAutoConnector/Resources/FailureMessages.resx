@@ -156,4 +156,7 @@
   <data name="HorizontalBalustersDiametersAreDifferent" xml:space="preserve">
     <value>Различные диаметры горизонтальных связей ограждений. Код ошибки 9</value>
   </data>
+  <data name="NegativeHorizontalBalustersExtend" xml:space="preserve">
+    <value>Получено недопустимое отрицательное значение параметра свеса горизонтальных связей. Код ошибки 10</value>
+  </data>
 </root>

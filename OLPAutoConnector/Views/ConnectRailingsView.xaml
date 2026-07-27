@@ -194,9 +194,8 @@
                              PreviewTextInput="TextBox1_PreviewTextInput"
                              Width="40"/>
                     <TextBox x:Name="TextBox11"
-                             Style="{StaticResource TextBoxAllowUpperRailingConnectionX}"
+                             Style="{StaticResource TextBoxAllowHorizontalBalustersConnectionX1}"
                              PreviewTextInput="TextBox1_PreviewTextInput"
-                             Text="{Binding HorizontalBalustersConnectionX1}"
                              Visibility="{Binding ConnectHorizontalBalusters, Converter={StaticResource myVisibilityConverter}}"
                              Width="40"/>
                     <TextBlock Text="мм"
@@ -215,10 +214,9 @@
                              PreviewTextInput="TextBox234_PreviewTextInput"
                              Width="40"/>
                     <TextBox x:Name="TextBox22"
-                             Style="{StaticResource TextBoxAllowUpperRailingConnectionDZ}"
+                             Style="{StaticResource TextBoxAllowUpperHorizontalBalustersConnectionDZ1}"
                              PreviewTextInput="TextBox234_PreviewTextInput"
                              Visibility="{Binding ConnectHorizontalBalusters, Converter={StaticResource myVisibilityConverter}}"
-                             Text="{Binding UpperHorizontalBalustersConnectionDZ1}"
                              Width="40"/>
                     <TextBlock Text="мм"
                                Style="{StaticResource TextBlockAllowUpperRailingConnectionDZ}"/>
@@ -236,10 +234,9 @@
                              PreviewTextInput="TextBox234_PreviewTextInput"
                              Width="40"/>
                     <TextBox x:Name="TextBox33"
-                             Style="{StaticResource TextBoxAllowLowerRailingConnectionDZ}"
+                             Style="{StaticResource TextBoxAllowLowerHorizontalBalustersConnectionDZ1}"
                              PreviewTextInput="TextBox234_PreviewTextInput"
                              Visibility="{Binding ConnectHorizontalBalusters, Converter={StaticResource myVisibilityConverter}}"
-                             Text="{Binding UpperHorizontalBalustersConnectionDZ1}"
                              Width="40"/>
                     <TextBlock Text="мм"
                                Style="{StaticResource TextBlockAllowLowerRailingConnectionDZ}"/>

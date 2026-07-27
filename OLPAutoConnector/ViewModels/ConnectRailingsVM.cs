@@ -17,8 +17,8 @@ namespace OLP.AutoConnector.ViewModels
 
         #region Сведения
         public string TitleWithVersion { get => "Автосоединение ограждений v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(); }
-        public string UpperRailingInfo { get => $"Высота верхнего ограждения H1 = {Math.Round(_upperRailingData.Height * 304.8)} мм; " + (_upperRailingData.Mirrored ? "зеркально" : "не зеркально"); }
-        public string LowerRailingInfo { get => $"Высота нижнего ограждения H2 = {Math.Round(_lowerRailingData.Height * 304.8)} мм; " + (_lowerRailingData.Mirrored ? "зеркально" : "не зеркально"); }
+        public string UpperRailingInfo { get => $"Высота верхнего ограждения H1 = {Math.Round(_upperRailingData.HandrailHeight * 304.8)} мм; " + (_upperRailingData.Mirrored ? "зеркально" : "не зеркально"); }
+        public string LowerRailingInfo { get => $"Высота нижнего ограждения H2 = {Math.Round(_lowerRailingData.HandrailHeight * 304.8)} мм; " + (_lowerRailingData.Mirrored ? "зеркально" : "не зеркально"); }
         #endregion
 
         #region Расстояния
@@ -324,6 +324,10 @@ namespace OLP.AutoConnector.ViewModels
 
             _connectHorizontalBalusters = Properties.ConnectRailings.Default.ConnectHorizontalBalusters;
             _horizontalBalustersConnectionX1 = Math.Round(Properties.ConnectRailings.Default.HorizontalBalustersConnectionX1 * 304.8);
+            if (allowInputDZ1 == false) Properties.ConnectRailings.Default.UpperHorizontalBalustersConnectionDZ1 = 0;
+            if (allowInputDZ2 == false) Properties.ConnectRailings.Default.LowerHorizontalBalustersConnectionDZ1 = 0;
+            _upperHorizontalBalustersConnectionDZ1 = Math.Round(Properties.ConnectRailings.Default.UpperHorizontalBalustersConnectionDZ1 * 304.8);
+            _lowerHorizontalBalustersConnectionDZ1 = Math.Round(Properties.ConnectRailings.Default.LowerHorizontalBalustersConnectionDZ1 * 304.8);
 
             _selectAnymore = Properties.ConnectRailings.Default.SelectAnymore;
             _selectAnymoreWithDialog = Properties.ConnectRailings.Default.SelectAnymoreWithDialog;
