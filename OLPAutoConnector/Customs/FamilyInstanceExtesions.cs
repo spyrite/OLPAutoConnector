@@ -1,6 +1,8 @@
 using Autodesk.Revit.DB;
 using OLP.AutoConnector.Resources;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace OLP.AutoConnector.Customs
 {
@@ -25,5 +27,13 @@ namespace OLP.AutoConnector.Customs
 
         public static double GetFamilyVersion(this FamilyInstance inst)
             => inst.Symbol.get_Parameter(Guid.Parse(SupportedParameters.OLPFamilyVersion))?.AsDouble() ?? -1;
+
+        public static List<Solid> GetSolids(this FamilyInstance inst)
+        {
+            List<Solid> solids = inst.get_Geometry(new Options())?.Cast<GeometryInstance>()
+                .First().GetInstanceGeometry()?.Where(geom => geom is Solid && (geom as Solid).Volume > 0)
+                .Cast<Solid>().ToList();
+            return solids;
+        }
     }
 }

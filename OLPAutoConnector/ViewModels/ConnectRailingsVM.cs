@@ -116,8 +116,6 @@ namespace OLP.AutoConnector.ViewModels
                 InputDataDescriptions.LowerRailingHBConnectionDZ
                 : InputDataDescriptions.LowerRailingConnectionDZ; }
         
-        //public string HorizontalBalustersConnectionX1Desctription { get => InputDataDescriptions.HorizontalBalustersConnectionX1; }
-
         #endregion
 
         #region Типы соединения
@@ -322,7 +320,7 @@ namespace OLP.AutoConnector.ViewModels
             _upperRailingConnectionDZ = Math.Round(Properties.ConnectRailings.Default.UpperRailingConnectionDZ * 304.8);
             _lowerRailingConnectionDZ = Math.Round(Properties.ConnectRailings.Default.LowerRailingConnectionDZ * 304.8);
 
-            _connectHorizontalBalusters = Properties.ConnectRailings.Default.ConnectHorizontalBalusters;
+            _connectHorizontalBalusters = AllowConnectHorizontalBalusters & Properties.ConnectRailings.Default.ConnectHorizontalBalusters;
             _horizontalBalustersConnectionX1 = Math.Round(Properties.ConnectRailings.Default.HorizontalBalustersConnectionX1 * 304.8);
             if (allowInputDZ1 == false) Properties.ConnectRailings.Default.UpperHorizontalBalustersConnectionDZ1 = 0;
             if (allowInputDZ2 == false) Properties.ConnectRailings.Default.LowerHorizontalBalustersConnectionDZ1 = 0;

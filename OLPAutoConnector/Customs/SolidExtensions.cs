@@ -34,13 +34,13 @@ namespace OLP.AutoConnector.Customs
             return solid;
         }
 
-        internal static List<Solid> GetSolids(FamilyInstance familyInstance)
+        /*internal static List<Solid> GetSolids(FamilyInstance familyInstance)
         {
             List<Solid> solids = familyInstance.get_Geometry(new Options())?.Cast<GeometryInstance>()
                 .First().GetInstanceGeometry()?.Where(geom => geom is Solid && (geom as Solid).Volume > 0)
                 .Cast<Solid>().ToList();
 
             return solids;
-        }
+        }*/
     }
 }

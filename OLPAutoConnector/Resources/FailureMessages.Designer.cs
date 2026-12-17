@@ -133,6 +133,24 @@ namespace OLP.AutoConnector.Resources {
         }
         
         /// <summary>
+        ///   Ищет локализованную строку, похожую на Получено чрезмерно большое значение углового удлинения поручня. Код ошибки 11.
+        /// </summary>
+        internal static string OversizeHandrailAngleExtend {
+            get {
+                return ResourceManager.GetString("OversizeHandrailAngleExtend", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Ищет локализованную строку, похожую на Получено чрезмерно большое значение углового удлинения горизонтальных связей. Код ошибки 12.
+        /// </summary>
+        internal static string OversizeHorizontalBalustersAngleExtend {
+            get {
+                return ResourceManager.GetString("OversizeHorizontalBalustersAngleExtend", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Ищет локализованную строку, похожую на Обнаружены заглушки на стыкуемых участках поручней ограждений. Код ошибки 5.
         /// </summary>
         internal static string RailingCapsTurnedOn {

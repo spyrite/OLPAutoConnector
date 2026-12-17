@@ -159,4 +159,10 @@
   <data name="NegativeHorizontalBalustersExtend" xml:space="preserve">
     <value>Получено недопустимое отрицательное значение параметра свеса горизонтальных связей. Код ошибки 10</value>
   </data>
+  <data name="OversizeHandrailAngleExtend" xml:space="preserve">
+    <value>Получено чрезмерно большое значение углового удлинения поручня. Код ошибки 11</value>
+  </data>
+  <data name="OversizeHorizontalBalustersAngleExtend" xml:space="preserve">
+    <value>Получено чрезмерно большое значение углового удлинения горизонтальных связей. Код ошибки 12</value>
+  </data>
 </root>

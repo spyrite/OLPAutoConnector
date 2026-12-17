@@ -42,12 +42,11 @@ namespace OLP.AutoConnector.Resources
         //Статичные данные
         public static double MinRailingsDistanceY;
         public static double RailingsDistanceY;
-        public static bool RailingsAreCounter;
 
         public static double HandrailConnectAngle;
         public static double HorizontalBalustersConnectAngle;
 
-        public static XYZ HadrailConnectAxisDir;
+        public static XYZ HandrailConnectAxisDir;
         public static XYZ HorizontalBalustersConnectAxisDir;
 
         public static double HandrailConnectXFromEdgeSupport;
@@ -113,6 +112,7 @@ namespace OLP.AutoConnector.Resources
         public bool Mirrored { get; private set; }
 
         //Вычисляемые данные
+        public bool FacingInside;
         public double EdgeSupportAlign;
 
         public double HandrailAngleExtend;
@@ -341,13 +341,21 @@ namespace OLP.AutoConnector.Resources
                 || FamilyName == StairsRailing2_2 
                 || FamilyName == StairsRailing2_3:
                     foreach (FamilyInstance support in supports)
-                        supportOrigins.AddRange(SolidExtensions.GetSolids(support).Select(s => s.ComputeCentroid()));
+                    {
+                        List<XYZ> origins = [.. support.GetSolids().Select(s => s.ComputeCentroid()).OrderBy(p => Multiply(p, DirX))];
+                        XYZ originsDirX = (origins.Last() - origins.First()).Normalize();
+                        if (originsDirX.IsAlmostEqualTo(DirX) & !includeLRSegments) continue;
+                        supportOrigins.AddRange(origins);
+                    }
                     break;
             }
 
             //Исключение стоек/кронштейнов на прямых участках ограждения
-            if (SupportsLeft == true & includeLRSegments == false) supportOrigins = [.. supportOrigins.Where(p => Multiply(p, DirZ) != supportOrigins.Max(o => Multiply(o, DirZ)))];
-            if (SupportsRight == true & includeLRSegments == false) supportOrigins = [.. supportOrigins.Where(p => Multiply(p, DirZ) != supportOrigins.Min(o => Multiply(o, DirZ)))];
+            /*if (!includeLRSegments)
+            {
+                if (SupportsLeft) supportOrigins = [.. supportOrigins.Where(p => Multiply(p, DirZ) != supportOrigins.Max(o => Multiply(o, DirZ)))];
+                if (SupportsRight) supportOrigins = [.. supportOrigins.Where(p => Multiply(p, DirZ) != supportOrigins.Min(o => Multiply(o, DirZ)))];
+            }*/
 
             return side switch
             {
@@ -422,7 +430,8 @@ namespace OLP.AutoConnector.Resources
                 || FamilyName == StairsRailing1_3:
                     HandrailEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][31]));
                     break;
-                case RailingSide.Left when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
+                case RailingSide.Left when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
                 || FamilyName == StairsRailing2_3
                 || FamilyName == StairsRailing3:
                     HandrailEndNotInRailingPar = _railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][33]);
@@ -433,7 +442,9 @@ namespace OLP.AutoConnector.Resources
                 || FamilyName == StairsRailing1_3:
                     HandrailEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][32]));
                     break;
-                case RailingSide.Right when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 || FamilyName == StairsRailing2_3
+                case RailingSide.Right when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || FamilyName == StairsRailing2_3
                 || FamilyName == StairsRailing3:
                     HandrailEndNotInRailingPar = _railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][34]);
                     HandrailEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][32]));
@@ -517,6 +528,19 @@ namespace OLP.AutoConnector.Resources
             HorizontalBalustersEndOtherPars = [.. new List<int> { Ns[3], Ns[4], Ns[5] }
                     .Select(i => _railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][i]))];
 
+            switch (side)
+            {
+                case RailingSide.Left:
+                    HorizontalBalustersEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][44]));
+                    HorizontalBalustersEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][45]));
+                    break;
+
+                case RailingSide.Right:
+                    HorizontalBalustersEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][51]));
+                    HorizontalBalustersEndOtherPars.Add(_railing.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][52]));
+                    break;
+            }
+
             /*switch (side)
             {
                 case RailingSide.Left when FamilyName == StairsRailing1_1
@@ -537,6 +561,8 @@ namespace OLP.AutoConnector.Resources
         internal bool CalculateData(CalculateMode mode, out List<int> failureKeys)
         {
             failureKeys = [];
+
+            
             double endPreAngle = 0; //Угол поручня до концевика
 
             switch (RailingPositionZ, ConnectionType)
@@ -548,11 +574,17 @@ namespace OLP.AutoConnector.Resources
                     break;
             }
 
+            
             //Вычисление угла из плоскости
             double cZ = RailingsDistanceY / 2 * Tan(mode == CalculateMode.ForHorizontalBalusters ? HorizontalBalustersConnectAngle : HandrailConnectAngle); //Превышение стыка поручня из плоскости (проекция Z)
             double cZD = cZ * Cos(endPreAngle); //Проекция превышения на плоскоть сечения поручня
             double OPcor = Atan(cZD / (RailingsDistanceY / 2)); //Корректировка угла из плоскости 90 градусов
             double angleOP = 0;
+
+
+            
+
+            
             switch (RailingPositionZ, ConnectionType)
             {
                 //Семейство ограждения лестницы 1.1, 1.2, 1.5
@@ -562,8 +594,7 @@ namespace OLP.AutoConnector.Resources
                 case (RailingPositionZ.Upper, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing1_1 
                 || FamilyName == StairsRailing1_2
                 || FamilyName == StairsRailing1_3:
-                    angleOP = PI / 2 + OPcor * (mode == CalculateMode.ForHorizontalBalusters ? 1 : -1)
-                        * (Mirrored ? 1 : -1) - (RailingsAreCounter ? PI : 0);
+                    angleOP = PI / 2 + OPcor * (mode == CalculateMode.ForHorizontalBalusters ? 1 : -1) * (Mirrored ? 1 : -1) - (FacingInside ? 0 : PI);
                     break;
 
                 case (RailingPositionZ.Lower, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing1_1
@@ -572,8 +603,7 @@ namespace OLP.AutoConnector.Resources
                 case (RailingPositionZ.Lower, RailingConnectionType.HorizontHorizont) when FamilyName == StairsRailing1_1
                 || FamilyName == StairsRailing1_2
                 || FamilyName == StairsRailing1_3:
-                    angleOP = PI / 2 - OPcor
-                        * (Mirrored ? 1 : -1) - (RailingsAreCounter ? PI : 0);
+                    angleOP = PI / 2 - OPcor * (Mirrored ? 1 : -1) - (FacingInside ? 0 : PI);
                     break;
 
                 case (RailingPositionZ.Upper, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing1_1 
@@ -586,12 +616,10 @@ namespace OLP.AutoConnector.Resources
                     switch (mode)
                     {
                         case CalculateMode.ForHandrail:
-                            angleOP = -PI / 2 + OPcor
-                                * (Mirrored ? 1 : -1) + (RailingsAreCounter ? PI : 0);
+                            angleOP = -PI / 2 + OPcor * (Mirrored ? 1 : -1) + (FacingInside ? 0 : PI);
                             break;
                         case CalculateMode.ForHorizontalBalusters:
-                            angleOP = PI / 2 - OPcor
-                                * (Mirrored ? 1 : -1) + (RailingsAreCounter ? PI : 0);
+                            angleOP = PI / 2 - OPcor * (Mirrored ? 1 : -1) + (FacingInside ? 0 : PI);
                             break;
                     }
                     
@@ -604,26 +632,41 @@ namespace OLP.AutoConnector.Resources
                 || FamilyName == StairsRailing1_2
                 || FamilyName == StairsRailing1_3:
                     angleOP = PI / 2 + OPcor //* (mode == CalculateMode.ForHorizontalBalusters ? -1 : 1)
-                        * (Mirrored ? 1 : -1) - (RailingsAreCounter ? PI : 0);
+                        * (Mirrored ? 1 : -1) - (FacingInside ? 0 : PI);
                     break;
 
                 //Семейство ограждения лестницы 1.3, 1.4, 5.2 (верхний поручень)
-                case (RailingPositionZ.Upper, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                case (RailingPositionZ.Lower, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                case (_, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                    angleOP = PI / 2 + OPcor - (RailingsAreCounter ? PI : 0);
+                case (RailingPositionZ.Upper, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                case (RailingPositionZ.Lower, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                    angleOP = PI / 2 + OPcor * (Mirrored ? -1 : 1) - (FacingInside ? 0 : PI);
                     break;
 
-                case (RailingPositionZ.Upper, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                case (RailingPositionZ.Lower, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                case (_, RailingConnectionType.HorizontHorizont) when FamilyName == StairsRailing2_1 || FamilyName == StairsRailing2_2 
-                    || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                    angleOP = PI / 2 - OPcor - (RailingsAreCounter ? PI : 0);
+                case (RailingPositionZ.Upper, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                    angleOP = PI / 2 + OPcor * (Mirrored ? -1 : 1) - (FacingInside ? 0 : PI);
+                    break;
+
+                case (RailingPositionZ.Upper, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                case (RailingPositionZ.Lower, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                case (_, RailingConnectionType.HorizontHorizont) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2 
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                    angleOP = PI / 2 + OPcor * (Mirrored ? 1 : -1) - (FacingInside ? 0 : PI);
+                    break;
+
+                case (RailingPositionZ.Lower, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing2_1 
+                || FamilyName == StairsRailing2_2
+                || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
+                    angleOP = PI / 2 - OPcor * (Mirrored ? 1 : -1) - (FacingInside ? 0 : PI);
                     break;
 
 
@@ -631,36 +674,37 @@ namespace OLP.AutoConnector.Resources
                 case (RailingPositionZ.Upper, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing3:
                 case (RailingPositionZ.Lower, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing3:
                 case (_, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing3:
-                    angleOP = -PI / 2 + OPcor + (RailingsAreCounter ? 0 : PI);
+                    angleOP = -PI / 2 - OPcor * (Mirrored ? 1 : -1) + (FacingInside ? PI : 0);
                     break;
 
                 case (RailingPositionZ.Upper, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing3:
                 case (RailingPositionZ.Upper, RailingConnectionType.HorizontHorizont) when FamilyName == StairsRailing3:
-                    angleOP = -PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsRight == true ? 1 : -1) + (RailingsAreCounter ? 0 : PI);
+                    angleOP = -PI / 2 - OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsRight == true ? 1 : -1) * (Mirrored ? 1 : -1) + (FacingInside ? PI : 0);
                     break;
 
                 case (RailingPositionZ.Lower, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing3:
                 case (RailingPositionZ.Lower, RailingConnectionType.HorizontHorizont) when FamilyName == StairsRailing3:
-                    angleOP = -PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsLeft == true ? 1 : -1) + (RailingsAreCounter ? 0 : PI);
+                    angleOP = -PI / 2 - OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsLeft == true ? 1 : -1) * (Mirrored ? 1 : -1) + (FacingInside ? PI : 0);
                     break;
 
                 //Ограждение 5.2(нижний поручень)
                 case (RailingPositionZ.Upper, RailingConnectionType.AngleHorizont) when FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower:
                 case (RailingPositionZ.Lower, RailingConnectionType.HorizontAngle) when FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower:
                 case (_, RailingConnectionType.AngleAngle) when FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower:
-                    angleOP = -(-PI / 2 + OPcor + (RailingsAreCounter ? 0 : PI));
+                    angleOP = -(-PI / 2 + OPcor + (FacingInside ? 0 : PI));
                     break;
 
                 case (RailingPositionZ.Upper, RailingConnectionType.HorizontAngle) when (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower):
                 case (RailingPositionZ.Upper, RailingConnectionType.HorizontHorizont) when (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower):
-                    angleOP = -(-PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsRight == true ? 1 : -1) + (RailingsAreCounter ? 0 : PI));
+                    angleOP = -(-PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsRight == true ? 1 : -1) + (FacingInside ? 0 : PI));
                     break;
 
                 case (RailingPositionZ.Lower, RailingConnectionType.AngleHorizont) when (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower):
                 case (RailingPositionZ.Lower, RailingConnectionType.HorizontHorizont) when (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower):
-                    angleOP = -(-PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsLeft == true ? 1 : -1) + (RailingsAreCounter ? 0 : PI));
+                    angleOP = -(-PI / 2 + OPcor * (HandrailEndNotInRailingPar?.AsInteger() == 1 & SupportsLeft == true ? 1 : -1) + (FacingInside ? 0 : PI));
                     break;
             }
+            
 
             switch (mode)
             {
@@ -681,16 +725,16 @@ namespace OLP.AutoConnector.Resources
                 case string when FamilyName == StairsRailing1_1 
                 || FamilyName == StairsRailing1_2
                 || FamilyName == StairsRailing1_3:
-                    angleIP = PI / 2 - IPcor * (Mirrored ? 1 : -1) * (RailingsAreCounter ? -1 : 1);
+                    angleIP = PI / 2 - IPcor * (Mirrored ? 1 : -1) * (FacingInside ? 1 : -1);
                     break;
                 case string when FamilyName == StairsRailing2_1 
                 || FamilyName == StairsRailing2_2
                 || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Upper):
-                    angleIP = PI / 2 - IPcor * (RailingsAreCounter ? -1 : 1);
+                    angleIP = PI / 2 - IPcor * (Mirrored ? -1 : 1) * (FacingInside ? 1 : -1);
                     break;
                 case string when FamilyName == StairsRailing3
                 || (FamilyName == StairsRailing2_3 & HandrailToConnect == RailingHandrailToConnect.Lower):
-                    angleIP = PI / 2 + IPcor * (RailingsAreCounter ? 1 : -1);
+                    angleIP = PI / 2 - IPcor * (Mirrored ? -1 : 1) * (FacingInside ? 1 : -1);
                     break;
             }
 
@@ -801,7 +845,11 @@ namespace OLP.AutoConnector.Resources
                 || FamilyName == StairsRailing3):
                     angleExtend = ConnectDZFromHandrailTop / Sin(Angle);
                     break;
-            }         
+            }
+
+
+            if (mode == CalculateMode.ForHorizontalBalusters & angleExtend < 0) return 10;
+            
 
 
             
@@ -809,6 +857,11 @@ namespace OLP.AutoConnector.Resources
             switch (mode)
             {
                 case CalculateMode.ForHandrail:
+
+                    if (angleExtend * Cos(Angle) > HandrailConnectXFromRefPlane
+                        - _railing.Symbol.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][25]).AsDouble() / 2)
+                            return 11;
+
                     HandrailAngleExtend = angleExtend;
                     XYZ p0 = HandrailOrigin;
                     XYZ p1 = HandrailOrigin.ProjectOnPlane(HandrailConnectionXOYPlane, (PI / 2 - Angle) 
@@ -816,13 +869,18 @@ namespace OLP.AutoConnector.Resources
 
                     //ТЕСТ
                     /*Plane railingPlane = Plane.Create(new Frame(HandrailOrigin, DirX, DirZ, DirY));
-                    using (Transaction tx = new(_do8c, "OLP test")) { tx.Start(); _doc.Create.NewModelCurve(Line.CreateBound(p0, p1), SketchPlane.Create(_doc, railingPlane)); tx.Commit(); }*/
+                    using (Transaction tx = new(_doc, "OLP test")) { tx.Start(); _doc.Create.NewModelCurve(Line.CreateBound(p0, p1), SketchPlane.Create(_doc, railingPlane)); tx.Commit(); }*/
 
                     HandrailConnectionYOZPlane.Project(p1, out _, out HandrailHorizontExtend);
                     HandrailHorizontExtend -= a2Axis + HandrailEndAxisRadius * Tan(Angle / 2);
                     break;
 
-                case CalculateMode.ForHorizontalBalusters: 
+                case CalculateMode.ForHorizontalBalusters:
+
+                    if (angleExtend * Cos(Angle) > HorizontalBalustersConnectXFromRefPlane
+                        - _railing.Symbol.LookupParameter(FamilyParameterNames.Railings[_railing.Symbol.FamilyName][25]).AsDouble() / 2) 
+                            return 12;
+
                     HorizontalBalustersAngleExtend = angleExtend;
                     p0 = HorizontalBalustersOrigin;
                     p1 = HorizontalBalustersOrigin.ProjectOnPlane(HorizontalBalustersConnectionXOYPlane, (PI / 2 - Angle) 
@@ -838,13 +896,14 @@ namespace OLP.AutoConnector.Resources
 
             }
 
+
             if (HandrailHorizontExtend < 0) return mode == CalculateMode.ForHorizontalBalusters ? 10 : 7;
 
 
             if (mode == CalculateMode.ForHandrail & EdgeSupportOrigin != null)
             {
                 HandrailConnectionYOZPlane.ProjectWithToken(EdgeSupportOrigin, out EdgeSupportAlign);
-                EdgeSupportAlign = (Mirrored ? -1 : 1) * EdgeSupportAlign - HandrailEndAxisRadius;
+                EdgeSupportAlign = /*(Mirrored ? -1 : 1) **/ EdgeSupportAlign - HandrailEndAxisRadius;
                 if (EdgeSupportAlign < 0) return 5;
             }
 
@@ -854,8 +913,7 @@ namespace OLP.AutoConnector.Resources
         //Вычисление удлинения поручня в положении под углом
         private bool CalculateAngleExtend(CalculateMode mode, double a2Axis, double angleIP)
         {
-            //Для типов ограждений 1.3, 1.4, 5.2 и поручня 1.1
-            double a2Top = (HandrailEndAxisRadius - HandrailDiameter) / 2 * Tan(angleIP / 2);
+            double a2Top = (HandrailEndAxisRadius - HandrailDiameter / 2)  * Tan(angleIP / 2);
             double angleExtend = 0;
             switch (FamilyName)
             {
@@ -868,6 +926,7 @@ namespace OLP.AutoConnector.Resources
                             + HorizontalBalustersDiameter / 2 * Tan(Angle) - a2Axis
 
                         : HandrailConnectXFromRefPlane - a2Axis * Cos(Angle);
+                    if (mode == CalculateMode.ForHorizontalBalusters & angleExtend < 0) return false;
                     break;
 
                 case string when mode == CalculateMode.ForHandrail & (FamilyName == StairsRailing2_1 
@@ -876,23 +935,23 @@ namespace OLP.AutoConnector.Resources
                     switch (RailingPositionZ)
                     {
                         case RailingPositionZ.Upper:
-                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) * (Mirrored ? -1 : 1) - (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
+                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) /** (Mirrored ? -1 : 1)*/ - (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
                             break;
                         case RailingPositionZ.Lower:
-                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) * (Mirrored ? -1 : 1) + (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
+                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) /** (Mirrored ? -1 : 1)*/ + (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
                             break;
                     }
-                    if (angleExtend < 0) return false;
+                    //if (angleExtend < 0) return false;
                     break;
 
                 case string when mode == CalculateMode.ForHandrail & FamilyName == StairsRailing3:
                     switch (RailingPositionZ)
                     {
                         case RailingPositionZ.Upper:
-                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) * (Mirrored ? -1 : 1) - (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
+                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) /** (Mirrored ? -1 : 1)*/ - (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
                             break;
                         case RailingPositionZ.Lower:
-                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) * (Mirrored ? -1 : 1) + (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
+                            angleExtend = HandrailConnectXFromRefPlane / Cos(Angle) /** (Mirrored ? -1 : 1)*/ + (a2Axis - a2Top - HandrailDiameter / 2 * Tan(Angle));
                             break;
                     }
                     if (angleExtend < 0) return false;

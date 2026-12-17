@@ -22,6 +22,7 @@ namespace OLP.AutoConnector.Customs
             return plane.Origin + uv.U * plane.XVec + uv.V * plane.YVec + dst * Math.Tan(angle) * offsetDir;
         }
 
+        [Obsolete("Используйте метод IsFacingPoint, так как он корректнее работает с нормалями.")]
         public static bool IsCollinearAndCounterTo(this XYZ vec1, XYZ vec2, XYZ origin1, XYZ origin2)
         {
             if (!vec1.Normalize().ABS().IsAlmostEqualTo(vec2.Normalize().ABS())) return false;
@@ -36,5 +37,15 @@ namespace OLP.AutoConnector.Customs
 
             return condition1 & condition2;
         }
+
+        /// <summary>
+        /// Проверяет, направлен ли вектор противоположно направлению от начальной к конечной точке.
+        /// Возвращает true, если скалярное произведение вектора и вектора направления меньше нуля.
+        /// </summary>
+        /// <param name="vec">Проверяемый вектор.</param>
+        /// <param name="startPoint">Начальная точка, задающая направление.</param>
+        /// <param name="endPoint">Конечная точка, задающая направление.</param>
+        /// <returns>True, если вектор направлен в противоположную сторону.</returns>
+        public static bool IsFacingPoint(this XYZ vec, XYZ startPoint, XYZ endPoint) => vec.DotProduct(endPoint - startPoint) < 0;
     }
 }
